@@ -1,0 +1,44 @@
+From 3b61ba087755da009c11c7c18215f79ab307c437 Mon Sep 17 00:00:00 2001
+From: Samuel Hym <samuel@tarides.com>
+Date: Thu, 10 Dec 2026 14:52:14 +0100
+Subject: [PATCH] Prevent musl from resetting the TSD of the main thread
+
+Unikraft always initializes the TSD of the main thread (whether it is
+running in the initial thread or in a separate one, according to
+`CONFIG_LIBUKBOOT_MAINTHREAD`). But musl will reset it unconditionally
+to point to the statically-allocated `__pthread_tsd_main` on the first
+call to `pthread_create` (see (1)). So patch it to check that the TSD
+has been initialized instead.
+
+(1) src/thread/pthread_create.c line 255 in musl v1.2.3
+
+Signed-off-by: Samuel Hym <samuel@tarides.com>
+---
+ src/thread/pthread_create.c | 4 +++-
+ 1 file changed, 3 insertions(+), 1 deletion(-)
+
+diff --git a/src/thread/pthread_create.c b/src/thread/pthread_create.c
+index d6dd4c9e..4a386dd6 100644
+--- a/src/thread/pthread_create.c
++++ b/src/thread/pthread_create.c
+@@ -6,6 +6,7 @@
+ #include <sys/mman.h>
+ #include <string.h>
+ #include <stddef.h>
++#include <assert.h>
+ 
+ /*
+  * Unikraft version of `__unmapself()`. See `__uk_unmapself.c`
+@@ -267,7 +268,8 @@ int __pthread_create(pthread_t *restrict res, const pthread_attr_t *restrict att
+ 		init_file_lock(__stdout_used);
+ 		init_file_lock(__stderr_used);
+ 		__syscall(SYS_rt_sigprocmask, SIG_UNBLOCK, SIGPT_SET, 0, _NSIG/8);
+-		self->tsd = (void **)__pthread_tsd_main;
++		/* Unikraft _must_ have initialised self->tsd */
++		assert(self->tsd);
+ 		__membarrier_init();
+ 		libc.threaded = 1;
+ 	}
+-- 
+2.55.0
+
