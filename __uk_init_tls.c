@@ -207,6 +207,13 @@ int uk_thread_uktcb_init(struct uk_thread *thread, void *tcb)
 
 	uk_pr_debug("%s uk_thread %p, tcb %p\n", __func__, thread, tcb);
 
+	/*
+	 * The TCB is part of a TLS area that comes from an allocator and
+	 * that `ukarch_tls_area_init()` does not clear (see
+	 * `uk/arch/tls.h`). Reset every field first, as `__uk_init_tp()`
+	 * does for the initial thread.
+	 */
+	memset(td, 0, sizeof(*td));
 	td->stack = thread->_mem.stack;
 	td->stack_size = __STACK_SIZE;
 	td->self = td;
@@ -219,6 +226,9 @@ int uk_thread_uktcb_init(struct uk_thread *thread, void *tcb)
 	 */
 	memset(td->tsd, 0, __uk_tsd_size);
 	td->locale = &libc.global_locale;
+	/* An empty robust list points to itself (see `__uk_init_tp()`) */
+	td->robust_list.head = &td->robust_list.head;
+	td->detach_state = DT_JOINABLE;
 	td->next = self->next;
 	td->prev = self;
 	td->next->prev = td;
