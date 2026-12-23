@@ -229,10 +229,14 @@ int uk_thread_uktcb_init(struct uk_thread *thread, void *tcb)
 	/* An empty robust list points to itself (see `__uk_init_tp()`) */
 	td->robust_list.head = &td->robust_list.head;
 	td->detach_state = DT_JOINABLE;
+
+	/* Take the thread list lock, as `pthread_create()` does */
+	__tl_lock();
 	td->next = self->next;
 	td->prev = self;
 	td->next->prev = td;
 	td->prev->next = td;
+	__tl_unlock();
 
 	return 0;
 }
