@@ -229,10 +229,14 @@ int uk_thread_uktcb_init(struct uk_thread *thread, void *tcb)
 	/* An empty robust list points to itself (see `__uk_init_tp()`) */
 	td->robust_list.head = &td->robust_list.head;
 	td->detach_state = DT_JOINABLE;
+
+	/* Take the thread list lock, as `pthread_create()` does */
+	__tl_lock();
 	td->next = self->next;
 	td->prev = self;
 	td->next->prev = td;
 	td->prev->next = td;
+	__tl_unlock();
 
 	return 0;
 }
@@ -245,6 +249,25 @@ void uk_thread_uktcb_fini(struct uk_thread *thread, void *tcb)
 	struct pthread *td = (struct pthread *) tcb;
 
 	uk_pr_debug("%s uk_thread %p, tcb %p\n", __func__, thread, tcb);
+
+	/*
+	 * The TLS area that contains the TCB is freed after this callback,
+	 * so remove the TCB from musl's thread list. This is a no-op if the
+	 * thread left through `pthread_exit()`: it is unlinked already and
+	 * points to itself.
+	 *
+	 * Do not take `__tl_lock()` here: exited threads are released by the
+	 * idle thread with IRQs disabled, where waiting for the lock is not
+	 * possible. This is safe only with a cooperative scheduler and all
+	 * application threads on one CPU: no walk of the list sleeps, so none
+	 * can be in progress here. A preemptive scheduler or SMP would need a
+	 * different approach.
+	 */
+	td->next->prev = td->prev;
+	td->prev->next = td->next;
+	td->next = td;
+	td->prev = td;
+
 	uk_free(uk_alloc_get_default(), td->tsd);
 }
 
