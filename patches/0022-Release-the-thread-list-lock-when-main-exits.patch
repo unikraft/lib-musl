@@ -1,0 +1,38 @@
+From 640c6c27453f0f88ef95adf729fcf12acf799f90 Mon Sep 17 00:00:00 2001
+From: Jonas Borchelt <git.jb@connected.link>
+Date: Sat, 26 Dec 2026 05:44:15 +0100
+Subject: [PATCH] Release the thread list lock when main exits
+
+A thread that ends takes the thread list lock of musl and leaves it to
+the kernel to release it once the thread is gone. The kernel knows the
+lock as the clear-TID address of the thread. pthread_create passes it to
+clone, and musl registers it for the main thread at startup.
+
+On Unikraft the main thread is set up before the system call for this
+works, so the registration is missing. Register the lock right before
+the thread relies on it. For threads made by pthread_create nothing
+changes, they register the same address again.
+
+Signed-off-by: Jonas Borchelt <git.jb@connected.link>
+---
+ src/thread/pthread_create.c | 4 ++++
+ 1 file changed, 4 insertions(+)
+
+diff --git a/src/thread/pthread_create.c b/src/thread/pthread_create.c
+index 4a386dd..1266fda 100644
+--- a/src/thread/pthread_create.c
++++ b/src/thread/pthread_create.c
+@@ -113,6 +113,10 @@ _Noreturn void __pthread_exit(void *result)
+ 
+ 	/* At this point we are committed to thread termination. */
+ 
++	/* The kernel releases the thread list lock when the thread is gone.
++	 * pthread_create asks for this, but nobody did for the main thread. */
++	__syscall(SYS_set_tid_address, &__thread_list_lock);
++
+ 	/* Process robust list in userspace to handle non-pshared mutexes
+ 	 * and the detached thread case where the robust list head will
+ 	 * be invalid when the kernel would process it. */
+-- 
+2.54.0 (Apple Git-157)
+
