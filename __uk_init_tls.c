@@ -45,6 +45,7 @@
 #include <uk/arch/tls.h>
 #include <uk/lcpu.h>
 #include <uk/assert.h>
+#include <uk/process/events.h>
 
 /*
  * This glue code source is meant to replace `__libc_start_main()`
@@ -154,10 +155,8 @@ static int __uk_init_tp(void *p)
 	 * The second way it can fail is by returning an invalid tid. The call
 	 * can return an error code (-95, -ENOTSUP) because posix_process_init
 	 * has not been called at this stage, but will be called via uk_late_initcall.
-	 * It is not a really big problem right now. Since this is the main thread,
-	 * nobody should ever wait for it, and we can just assume thread id 0.
 	 * The workaround for the moment is to set the tid to 0 whenever an error
-	 * might happen.
+	 * might happen. `musl_set_tid()` replaces it once there is a real one.
 	 */
 	if (uk_thread_current()) {
 		td->tid = (int)uk_syscall_r_set_tid_address((long)&td->tid);
@@ -247,6 +246,33 @@ void uk_thread_uktcb_fini(struct uk_thread *thread, void *tcb)
 	uk_pr_debug("%s uk_thread %p, tcb %p\n", __func__, thread, tcb);
 	uk_free(uk_alloc_get_default(), td->tsd);
 }
+
+#if CONFIG_LIBPOSIX_PROCESS_MULTITHREADING
+/*
+ * Threads made by the pthread API get their thread ID from `clone()`. The
+ * main thread is set up before it has one, in `__uk_init_tp()` or, if it is
+ * a thread of its own, in `uk_thread_uktcb_init()`. Fill it in as soon as
+ * posix-process assigns it. Musl's locks store the ID of their owner and
+ * take 0 for free.
+ */
+static int musl_set_tid(void *arg)
+{
+	struct posix_process_clone_event_data *event_data = arg;
+	struct uk_thread *parent = event_data->parent;
+	struct uk_thread *child = event_data->child;
+	struct pthread *td;
+
+	/* A child that borrows the TLS of its parent must not change it */
+	if (parent && parent->uktlsp == child->uktlsp)
+		return UK_EVENT_NOT_HANDLED;
+
+	td = (struct pthread *)ukarch_tls_tcb_get(child->uktlsp);
+	td->tid = event_data->tid;
+	return UK_EVENT_HANDLED_CONT;
+}
+
+POSIX_PROCESS_CLONE_HANDLER(0, musl_set_tid);
+#endif /* CONFIG_LIBPOSIX_PROCESS_MULTITHREADING */
 
 /*
  * This callback is called for every thread, but we only use it
