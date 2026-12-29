@@ -66,7 +66,7 @@ $(eval $(call addlib_s,libmuslglue,$(CONFIG_LIBMUSL)))
 ################################################################################
 LIBMUSL_VERSION=1.2.3
 LIBMUSL_URL=https://www.musl-libc.org/releases/musl-$(LIBMUSL_VERSION).tar.gz
-LIBMUSL_PATCHDIR=$(LIBMUSL_BASE)/patches
+LIBMUSL_PATCHDIR=$(LIBMUSL_BASE)/patches/$(LIBMUSL_VERSION)
 $(eval $(call fetch,libmusl,$(LIBMUSL_URL)))
 $(eval $(call patch,libmusl,$(LIBMUSL_PATCHDIR),musl-$(LIBMUSL_VERSION)))
 
