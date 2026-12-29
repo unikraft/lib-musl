@@ -8,6 +8,7 @@ LIBMUSL_SELECT_HDRS-y += $(LIBMUSL)/include/sys/select.h
 LIBMUSL_SELECT_HDRS-y += $(LIBMUSL)/include/time.h
 
 LIBMUSL_SELECT_SRCS-y += $(LIBMUSL)/src/select/poll.c
+LIBMUSL_SELECT_SRCS-$(CONFIG_LIBMUSL_VERSION_1_2_5) += $(LIBMUSL)/src/select/ppoll.c
 LIBMUSL_SELECT_SRCS-y += $(LIBMUSL)/src/select/pselect.c
 LIBMUSL_SELECT_SRCS-y += $(LIBMUSL)/src/select/select.c
 

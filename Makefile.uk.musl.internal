@@ -16,6 +16,7 @@ LIBMUSL_INTERNAL_HDRS-y += $(LIBMUSL)/include/syscall.h
 
 
 LIBMUSL_INTERNAL_SRCS-y += $(LIBMUSL)/src/internal/defsysinfo.c
+LIBMUSL_INTERNAL_SRCS-$(CONFIG_LIBMUSL_VERSION_1_2_5) += $(LIBMUSL)/src/internal/emulate_wait4.c
 LIBMUSL_INTERNAL_SRCS-y += $(LIBMUSL)/src/internal/floatscan.c
 LIBMUSL_INTERNAL_SRCS-y += $(LIBMUSL)/src/internal/intscan.c
 LIBMUSL_INTERNAL_SRCS-y += $(LIBMUSL)/src/internal/libc.c
